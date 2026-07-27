@@ -17,10 +17,11 @@ class DownloaderViewModel:
     # --- The Model (Pure State) ---
     search_query: str = ""
     url: str = ""
-    selected_download_format: int | None = None
+    selected_download_format: str = ""  # example: 18 or 137+140
 
     search_results: list[dict] | list = field(default_factory=list)
-    available_formats: list[dict] | list = field(default_factory=list)
+    available_audio_formats: list[dict] = field(default_factory=list)
+    available_video_formats: list[dict] = field(default_factory=list)
 
     # UI State Toggles
     is_searching: bool = False
@@ -46,11 +47,23 @@ class DownloaderViewModel:
         await asyncio.sleep(1)
         formats = show_formats(link, cli=False)
         if formats:
-            self.available_formats = formats
+            self.seperate_format_creation(formats)
         self.is_fetching_formats = False
 
-    def select_format(self, format_id: int):
-        self.selected_download_format = format_id
+    def seperate_format_creation(self, format_list):
+        for item in format_list:
+            content = item["content"]
+            if content == "Audio Only":
+                self.available_audio_formats.append(item)
+            elif content == "Video Only":
+                self.available_video_formats.append(item)
+
+    def select_format(self, format_id: str):
+        if self.selected_download_format == "":
+            self.selected_download_format = format_id
+        else:
+            self.selected_download_format += f"+{format_id}"
+        print(">>>>>>>", self.selected_download_format)
 
     async def download(self):
         storage = ft.StoragePaths()
@@ -180,11 +193,19 @@ def DownloaderView(app_state: DownloaderViewModel) -> Column:
                 tooltip="fetching available formats ...",
             ),
             ft.Dropdown(
-                options=[DownloadOptions(i) for i in app_state.available_formats],
-                visible=len(app_state.available_formats) > 0,
+                options=[DownloadOptions(i) for i in app_state.available_audio_formats],
+                visible=len(app_state.available_audio_formats) > 0,
                 margin=ft.Margin(0, 30, 0, 20),
                 on_select=format_selected,
-                label="Select Format",
+                label="Select Audio Format",
+                value=str(app_state.selected_download_format),
+            ),
+            ft.Dropdown(
+                options=[DownloadOptions(i) for i in app_state.available_video_formats],
+                visible=len(app_state.available_video_formats) > 0,
+                margin=ft.Margin(0, 30, 0, 20),
+                on_select=format_selected,
+                label="Select Video Format",
                 value=str(app_state.selected_download_format),
             ),
             ft.Button(
